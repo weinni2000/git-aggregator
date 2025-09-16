@@ -91,6 +91,12 @@ class TestRepo(unittest.TestCase):
             self.url_remote1 = path2url(self.remote1)
             self.commit_1_sha = git_write_commit(
                 self.remote1, 'tracked', "first", msg="initial commit")
+
+            # Add folder to remote1
+            os.makedirs(os.path.join(self.remote1, 'folder1'), exist_ok=True)
+            git_write_commit(
+                self.remote1, 'folder1/file1.txt', "content in folder1", msg="add folder1")
+
             self.remote2 = os.path.join(sandbox, 'remote2')
             subprocess.call(['git', 'clone', self.url_remote1, 'remote2'])
             self.url_remote2 = path2url(self.remote2)
@@ -101,6 +107,12 @@ class TestRepo(unittest.TestCase):
                                   cwd=self.remote1)
             self.commit_3_sha = git_write_commit(
                 self.remote2, 'tracked2', "remote2", msg="new commit")
+
+            # Add folder to remote2
+            os.makedirs(os.path.join(self.remote2, 'folder2'), exist_ok=True)
+            git_write_commit(
+                self.remote2, 'folder2/file2.txt', "content in folder2", msg="add folder2")
+
             subprocess.check_call(['git', 'checkout', '-b', 'b2'],
                                   cwd=self.remote2)
         self.maxDiff = None
@@ -412,6 +424,12 @@ class TestRepo(unittest.TestCase):
                     - r1 tag1
                     - r2 b2
                 target: r1 agg
+                sparse_checkout:
+                    r1:
+                        - folder1
+                    r2:
+                        - folder2
+
             """ % {
                 'r1_remote_url': self.url_remote1,
                 'r2_remote_url': self.url_remote2,
@@ -442,5 +460,8 @@ class TestRepo(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(repo2_dir, 'tracked')))
         self.assertTrue(os.path.isfile(os.path.join(repo2_dir, 'tracked2')))
 
-        self.assertTrue(os.path.isfile(os.path.join(repo3_dir, 'tracked')))
-        self.assertTrue(os.path.isfile(os.path.join(repo3_dir, 'tracked2')))
+        self.assertFalse(os.path.isfile(os.path.join(repo3_dir, 'tracked')), "tracked should not exist")
+        self.assertFalse(os.path.isfile(os.path.join(repo3_dir, 'tracked2')), "tracked2 should not exist")
+
+        self.assertTrue(os.path.isfile(os.path.join(repo3_dir, 'folder1', 'file1.txt')), "folder1/file1.txt should exist")
+        self.assertTrue(os.path.isfile(os.path.join(repo3_dir, 'folder2', 'file2.txt')), "folder2/file2.txt should exist")

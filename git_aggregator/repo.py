@@ -36,7 +36,7 @@ class Repo:
 
     def __init__(self, cwd, remotes, merges, target,
                  shell_command_after=None, fetch_all=False, defaults=None,
-                 force=False):
+                 force=False, sparse_checkout=None):
         """Initialize a git repository aggregator
 
         :param cwd: path to the directory where to initialize the repository
@@ -58,6 +58,7 @@ class Repo:
         """
         self.cwd = cwd
         self.remotes = remotes
+        self.sparse_checkout = sparse_checkout or {}
         if fetch_all is True:
             self.fetch_all = frozenset(r["name"] for r in remotes)
         else:
@@ -190,6 +191,14 @@ class Repo:
         self._execute_shell_command_after()
         logger.info('End aggregation of %s', self.cwd)
 
+    def sparse_checkout_set(self):
+        self.log_call(cmd, cwd=self.cwd)
+
+        folders = [f"/{v}" for vl in self.sparse_checkout.values() for v in vl]
+        cmd = ['git', 'sparse-checkout', 'set', '--no-cone'] + folders
+
+        self.log_call(cmd, cwd=self.cwd)
+
     def init_repository(self, target_dir):
         """Inits the local repository
 
@@ -211,7 +220,10 @@ class Repo:
         # If no target is defined, init an empty repository
         if not repository:
             logger.info('Init empty git repository in %s', target_dir)
+            # git sparse-checkout set --no-cone '/doc' '/addons'
+
             self.log_call(['git', 'init', target_dir])
+            self.sparse_checkout_set()
             return False
         # If a target is defined, use it as the base repository
         logger.info(
@@ -219,7 +231,11 @@ class Repo:
             repository,
             target_dir,
         )
+
         cmd = ('git', 'clone')
+        if self.sparse_checkout:
+            cmd += ('--sparse',)
+
         if self.git_version >= (2, 17):
             # Git added support for partial clone in 2.17
             # https://git-scm.com/docs/partial-clone
@@ -234,6 +250,9 @@ class Repo:
         cmd += self._fetch_options({})
         cmd += (repository, target_dir)
         self.log_call(cmd)
+
+        if self.sparse_checkout:
+            self.sparse_checkout_set()
         return True
 
     def fetch(self):
@@ -287,6 +306,7 @@ class Repo:
         cmd = ['git', 'reset', '--hard', sha]
         if logger.getEffectiveLevel() != logging.DEBUG:
             cmd.insert(2, '--quiet')
+        self.sparse_checkout_set()
         self.log_call(cmd, cwd=self.cwd)
         self.log_call(['git', 'clean', '-ffd'], cwd=self.cwd)
 
@@ -294,6 +314,8 @@ class Repo:
         # check if the branch already exists
         logger.info("Switch to branch %s", branch_name)
         self.log_call(['git', 'checkout', '-B', branch_name], cwd=self.cwd)
+
+
 
     def _execute_shell_command_after(self):
         logger.info('Execute shell after commands')

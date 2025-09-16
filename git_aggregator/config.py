@@ -49,6 +49,11 @@ def get_repos(config, force=False):
                     '%s: You should at least define one remote.' % directory)
         else:
             raise ConfigException('%s: remotes is not defined.' % directory)
+        if 'sparse_checkout' in repo_data:
+            repo_dict['sparse_checkout'] = repo_data.get('sparse_checkout') or []
+        else:
+            repo_dict['sparse_checkout'] = {}
+
         if 'merges' in repo_data:
             merges = []
             merge_data = repo_data.get('merges') or []
